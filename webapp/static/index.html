@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Internet Speed Tracker</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="wrap">
+    <header class="topbar">
+      <div>
+        <h1>Internet Speed Tracker</h1>
+        <p class="subtitle">Scheduled measurements from this machine</p>
+      </div>
+      <div class="updated" id="updated">loading…</div>
+    </header>
+
+    <section class="status" id="status">
+      <div class="stat">
+        <span class="stat-label">Last test</span>
+        <span class="stat-value" id="stat-last">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Download</span>
+        <span class="stat-value accent-down" id="stat-down">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Upload</span>
+        <span class="stat-value accent-up" id="stat-up">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Latency</span>
+        <span class="stat-value accent-latency" id="stat-latency">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Samples</span>
+        <span class="stat-value" id="stat-count">—</span>
+      </div>
+    </section>
+
+    <div class="alert hidden" id="failure-banner"></div>
+
+    <section class="controls">
+      <div class="ranges" id="ranges">
+        <button data-range="6h">6h</button>
+        <button data-range="24h" class="active">24h</button>
+        <button data-range="7d">7d</button>
+        <button data-range="30d">30d</button>
+        <button data-range="all">All</button>
+      </div>
+      <button class="refresh" id="refresh">Refresh</button>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Throughput</h2>
+        <div class="legend">
+          <span class="key"><i class="swatch down"></i>Download</span>
+          <span class="key"><i class="swatch up"></i>Upload</span>
+        </div>
+      </div>
+      <div class="chart-box" id="throughput-box">
+        <svg id="throughput" viewBox="0 0 900 320" preserveAspectRatio="none" role="img" aria-label="Download and upload speed over time"></svg>
+        <div class="tooltip hidden" id="throughput-tip"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Latency</h2>
+        <div class="legend">
+          <span class="key"><i class="swatch latency"></i>Ping</span>
+          <span class="key"><i class="swatch jitter"></i>Jitter</span>
+        </div>
+      </div>
+      <div class="chart-box" id="latency-box">
+        <svg id="latency" viewBox="0 0 900 260" preserveAspectRatio="none" role="img" aria-label="Latency over time"></svg>
+        <div class="tooltip hidden" id="latency-tip"></div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span id="db-range"></span>
+      <span>Auto-refreshes every 60s</span>
+    </footer>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
