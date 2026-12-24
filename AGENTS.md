@@ -15,16 +15,18 @@ python3 -m py_compile speedtracker/*.py collector/*.py webapp/*.py
 node --check webapp/static/app.js          # if node is available
 ```
 
-`run_test.py` requires an external `speedtest` (Ookla) or `speedtest-cli` on
-PATH; the repo does not vendor one. For tests or local experiments, a fake
-`speedtest-cli` script that prints the expected JSON works (the collector
-shells out to the CLI).
+`run_test.py` requires an external `librespeed-cli`, `speedtest` (Ookla), or
+`speedtest-cli` on PATH; the repo does not vendor one. For tests or local
+experiments, a fake `librespeed-cli` script that prints the expected JSON works
+(the collector shells out to the CLI).
 
 ## Architecture
 
 - `speedtracker/speedtest.py`: provider detection, subprocess invocation, JSON
-  normalization. Ookla reports bandwidth in bytes/s; `speedtest-cli` reports
-  bits/s. Both are normalized to Mbps. `detect_provider()` prefers `speedtest`.
+  normalization. Ookla reports bandwidth in bytes/s, `speedtest-cli` in bits/s,
+  and LibreSpeed's `--json` already reports Mbps. All are normalized to Mbps.
+  `detect_provider()` prefers `librespeed-cli`, then `speedtest`, then
+  `speedtest-cli`.
 - `speedtracker/db.py`: connection pragmas, schema/migrations, queries,
   range parsing, auto-bucketing. Shared by both executables via
   `sys.path.insert(ROOT)`.
@@ -55,6 +57,10 @@ the whole history for long ranges.
   queries also exclude failures.
 - **Changing the collector/provider output format** means updating both the
   parser and `tests/test_speedtest.py`.
+- **LibreSpeed is the default provider.** `LIBRESPEED_SERVER` holds
+  comma-separated server IDs passed as `--server`; telemetry/sharing is opt-in
+  in the CLI and the collector never enables it. Other providers are selected
+  with `SPEEDTEST_PROVIDER`.
 - **The NixOS module copies the repo into the Nix store at evaluation time.**
   Editing source requires `nixos-rebuild switch`; manual `python3` runs read the
   working tree. The default package only copies `speedtracker/`, `collector/`,

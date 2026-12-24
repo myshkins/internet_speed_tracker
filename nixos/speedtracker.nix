@@ -77,19 +77,30 @@ in
 
     speedtestPackage = lib.mkOption {
       type = lib.types.package;
-      default = pkgs.speedtest-cli;
-      defaultText = lib.literalExpression "pkgs.speedtest-cli";
+      default = pkgs.librespeed-cli;
+      defaultText = lib.literalExpression "pkgs.librespeed-cli";
       description = ''
-        Package providing the speed test CLI. Use `pkgs.ookla-speedtest` for
-        the official Ookla client, or any package that puts `speedtest` or
-        `speedtest-cli` on PATH.
+        Package providing the speed test CLI. The default is LibreSpeed's FOSS
+        client (`librespeed-cli`). Use `pkgs.ookla-speedtest` for the
+        proprietary Ookla client, or any package that puts `librespeed-cli`,
+        `speedtest`, or `speedtest-cli` on PATH.
       '';
     };
 
     speedtestProvider = lib.mkOption {
-      type = lib.types.enum [ "auto" "ookla" "speedtest-cli" ];
-      default = "auto";
-      description = "Which speed test CLI to use. `auto` detects from PATH.";
+      type = lib.types.enum [ "auto" "librespeed" "ookla" "speedtest-cli" ];
+      default = "librespeed";
+      description = "Which speed test CLI to use. `auto` detects from PATH, preferring LibreSpeed.";
+    };
+
+    librespeedServers = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "12345" ];
+      description = ''
+        Server IDs passed to `librespeed-cli --server`. Empty means let the
+        client pick a server automatically.
+      '';
     };
 
     pythonPackage = lib.mkOption {
@@ -129,7 +140,9 @@ in
         Type = "oneshot";
         Environment = commonServiceConfig.Environment ++ [
           "SPEEDTEST_PROVIDER=${cfg.speedtestProvider}"
-        ];
+        ] ++ lib.optional (cfg.librespeedServers != [ ]) (
+          "LIBRESPEED_SERVER=${lib.concatStringsSep "," cfg.librespeedServers}"
+        );
         ExecStart = "${cfg.pythonPackage}/bin/python3 ${cfg.package}/collector/run_test.py";
         TimeoutStartSec = "5min";
       };

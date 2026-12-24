@@ -1,12 +1,14 @@
 """Run a speed test and normalize the result.
 
-Two providers are supported:
+Three providers are supported:
 
-* ookla        - the official Ookla CLI (`speedtest --format=json ...`)
+* librespeed    - LibreSpeed's FOSS Go client (`librespeed-cli --json`)
+* ookla         - the official Ookla CLI (`speedtest --format=json ...`)
 * speedtest-cli - the Python CLI (`speedtest-cli --json`)
 
-Both are parsed into a dict with Mbps and millisecond values. The provider is
-auto-detected from PATH unless SPEEDTEST_PROVIDER forces one.
+All are parsed into a dict with Mbps and millisecond values. The provider is
+auto-detected from PATH unless SPEEDTEST_PROVIDER forces one. Auto-detection
+prefers LibreSpeed, then Ookla, then the Python client.
 """
 
 from __future__ import annotations
@@ -38,10 +40,18 @@ class Measurement:
         return asdict(self)
 
 
+def _number(value: Optional[float]) -> Optional[float]:
+    if value is None:
+        return None
+    return float(value)
+
+
 def detect_provider() -> Optional[str]:
     forced = os.environ.get("SPEEDTEST_PROVIDER", "auto").strip().lower()
-    if forced in ("ookla", "speedtest-cli"):
+    if forced in ("librespeed", "ookla", "speedtest-cli"):
         return forced
+    if shutil.which("librespeed-cli"):
+        return "librespeed"
     if shutil.which("speedtest"):
         return "ookla"
     if shutil.which("speedtest-cli"):
@@ -59,6 +69,20 @@ def _bytes_per_second_to_mbps(value: Optional[float]) -> Optional[float]:
     if value is None:
         return None
     return float(value) * 8.0 / 1_000_000.0
+
+
+def parse_librespeed(payload: dict) -> Measurement:
+    server = payload.get("server") or {}
+    server_label = server.get("name") or server.get("url") or None
+    # LibreSpeed's --json output already reports speeds in Mbps.
+    return Measurement(
+        download_mbps=_number(payload.get("download")) or 0.0,
+        upload_mbps=_number(payload.get("upload")) or 0.0,
+        latency_ms=payload.get("ping"),
+        jitter_ms=payload.get("jitter"),
+        server=server_label,
+        provider="librespeed",
+    )
 
 
 def parse_ookla(payload: dict) -> Measurement:
@@ -122,6 +146,21 @@ def run_speedtest(
     provider: Optional[str] = None, timeout: int = DEFAULT_TIMEOUT
 ) -> Measurement:
     provider = provider or detect_provider()
+
+    if provider == "librespeed":
+        cmd = ["librespeed-cli", "--json"]
+        servers = os.environ.get("LIBRESPEED_SERVER", "").replace(",", " ").split()
+        for server in servers:
+            cmd.extend(["--server", server])
+        proc = _run(cmd, timeout)
+        try:
+            payload = json.loads(proc.stdout)
+        except json.JSONDecodeError as exc:
+            raise SpeedtestError(
+                f"could not parse librespeed output: {exc}"
+            ) from exc
+        return parse_librespeed(payload)
+
     if provider == "ookla":
         proc = _run(
             [
@@ -150,6 +189,7 @@ def run_speedtest(
         return parse_speedtest_cli(payload)
 
     raise SpeedtestError(
-        "no speed test provider found; install `speedtest-cli` or the Ookla "
-        "`speedtest` CLI, or set SPEEDTEST_PROVIDER=ookla|speedtest-cli"
+        "no speed test provider found; install `librespeed-cli`, the Ookla "
+        "`speedtest` CLI, or `speedtest-cli`, or set "
+        "SPEEDTEST_PROVIDER=librespeed|ookla|speedtest-cli"
     )

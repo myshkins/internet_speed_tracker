@@ -8,6 +8,28 @@ from speedtracker import speedtest
 
 
 class ParseTest(unittest.TestCase):
+    def test_parse_librespeed(self):
+        payload = {
+            "download": 912.5,  # Mbps, as reported by --json
+            "upload": 94.25,
+            "ping": 12.345,
+            "jitter": 1.234,
+            "server": {"name": "Libre Server", "url": "https://example.test/"},
+        }
+        result = speedtest.parse_librespeed(payload)
+        self.assertEqual(result.download_mbps, 912.5)
+        self.assertEqual(result.upload_mbps, 94.25)
+        self.assertEqual(result.latency_ms, 12.345)
+        self.assertEqual(result.jitter_ms, 1.234)
+        self.assertEqual(result.server, "Libre Server")
+        self.assertEqual(result.provider, "librespeed")
+
+    def test_parse_librespeed_falls_back_to_server_url(self):
+        result = speedtest.parse_librespeed(
+            {"download": 1.0, "upload": 1.0, "server": {"url": "https://x.test"}}
+        )
+        self.assertEqual(result.server, "https://x.test")
+
     def test_parse_ookla(self):
         payload = {
             "download": {"bandwidth": 12_500_000},  # bytes/s -> 100 Mbps
@@ -49,10 +71,19 @@ class ParseTest(unittest.TestCase):
         import os
         from unittest import mock
 
-        with mock.patch.dict(os.environ, {"SPEEDTEST_PROVIDER": "ookla"}):
-            self.assertEqual(speedtest.detect_provider(), "ookla")
-        with mock.patch.dict(os.environ, {"SPEEDTEST_PROVIDER": "speedtest-cli"}):
-            self.assertEqual(speedtest.detect_provider(), "speedtest-cli")
+        for provider in ("librespeed", "ookla", "speedtest-cli"):
+            with mock.patch.dict(os.environ, {"SPEEDTEST_PROVIDER": provider}):
+                self.assertEqual(speedtest.detect_provider(), provider)
+
+    def test_auto_prefers_librespeed(self):
+        from unittest import mock
+
+        with mock.patch.dict("os.environ", {"SPEEDTEST_PROVIDER": "auto"}):
+            with mock.patch(
+                "shutil.which",
+                side_effect=lambda name: f"/usr/bin/{name}",
+            ):
+                self.assertEqual(speedtest.detect_provider(), "librespeed")
 
 
 if __name__ == "__main__":

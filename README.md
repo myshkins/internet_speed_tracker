@@ -13,7 +13,7 @@ systemd timer ──▶ collector/run_test.py ──▶ data/speed.db ◀── 
 
 ```
 collector/run_test.py     one measurement per invocation; records failures too
-speedtracker/speedtest.py runs and normalizes Ookla / speedtest-cli output
+speedtracker/speedtest.py runs and normalizes LibreSpeed / Ookla / speedtest-cli output
 speedtracker/db.py        schema, migrations, queries, time bucketing
 webapp/app.py             HTTP server: chart page + JSON API
 webapp/static/            HTML/CSS/JS, hand-drawn SVG charts, no dependencies
@@ -26,9 +26,12 @@ tests/                    unittest suite
 Install a speed test CLI first (this project does not vendor one):
 
 ```sh
-# choose one
-nix-shell -p speedtest-cli --run 'speedtest-cli --version'
+# LibreSpeed (default, FOSS)
+nix-shell -p librespeed-cli --run 'librespeed-cli --version'
+
+# alternatives
 nix-shell -p ookla-speedtest --run 'speedtest --version'
+nix-shell -p speedtest-cli --run 'speedtest-cli --version'
 ```
 
 Then:
@@ -44,12 +47,25 @@ Configuration is via environment variables:
 | Variable | Default | Meaning |
 |---|---|---|
 | `SPEEDTRACKER_DB` | `<repo>/data/speed.db` | SQLite file |
-| `SPEEDTEST_PROVIDER` | `auto` | `auto`, `ookla`, or `speedtest-cli` |
+| `SPEEDTEST_PROVIDER` | `auto` | `auto`, `librespeed`, `ookla`, or `speedtest-cli` |
+| `LIBRESPEED_SERVER` | empty | comma-separated server IDs passed to `librespeed-cli --server` |
 | `SPEEDTEST_TIMEOUT` | `120` | seconds before a run is recorded as failed |
 | `SPEEDTRACKER_HOST` | `0.0.0.0` | bind address; use `127.0.0.1` to keep it local |
 | `SPEEDTRACKER_PORT` | `8765` | web port |
 
-`auto` prefers `speedtest` (Ookla) over `speedtest-cli` when both are on PATH.
+`auto` prefers `librespeed-cli` (LibreSpeed), then `speedtest` (Ookla), then
+`speedtest-cli`. LibreSpeed's result sharing/telemetry is opt-in, so the
+collector never enables it.
+
+### Providers
+
+- **LibreSpeed** (default): LGPL-3.0 client, active, reports download/upload in
+  Mbps plus ping and jitter. `librespeed-cli --list` shows server IDs; put
+  chosen IDs in `LIBRESPEED_SERVER` or `services.speedtracker.librespeedServers`.
+  Point it at a self-hosted instance later if you want no third party at all.
+- **Ookla** (`speedtest`): proprietary freeware, results go to Ookla's network.
+- **speedtest-cli**: Apache-2.0 but archived and unreliable; kept for existing
+  setups.
 
 ## NixOS setup
 
@@ -67,11 +83,12 @@ repository:
     # port = 8765;
     # interval = "30min";
     # openFirewall = true;
-    # speedtestProvider = "auto";
+    # speedtestProvider = "librespeed";
+    # librespeedServers = [ "12345" ];
 
-    # The Python speedtest-cli is unmaintained and often fails to find
-    # servers. The official client is usually more reliable:
+    # Default is pkgs.librespeed-cli. To use another provider:
     # speedtestPackage = pkgs.ookla-speedtest;
+    # speedtestProvider = "ookla";
   };
 }
 ```
