@@ -178,3 +178,29 @@ measurements(
   the manual `python3` invocation which reads the working tree live.
 - The frontend draws its own SVG charts and has no CDN dependency, so the page
   still renders when the internet itself is down.
+
+## Nix flake
+
+The repository is also a flake, so a NixOS configuration can consume the module
+directly instead of copying it:
+
+```nix
+{
+  inputs.internet-speed-tracker.url = "path:/home/myshkins/projects/internet_speed_tracker";
+
+  # in a consuming module
+  imports = [ inputs.internet-speed-tracker.nixosModules.speedtracker ];
+}
+```
+
+Exposed outputs:
+
+- `nixosModules.speedtracker` (also `default`): the module in
+  `nixos/speedtracker.nix`.
+- `packages.x86_64-linux.default`: a store copy of `speedtracker/`,
+  `collector/`, and `webapp/`.
+- `checks.x86_64-linux.tests`: runs `python3 -m unittest discover -s tests`.
+
+Use `nix flake lock` / `nix flake check` from this directory to refresh the lock
+file and run the checks. Because the `path:` input is copied at evaluation
+time, changes to this working tree are picked up on the next rebuild.
