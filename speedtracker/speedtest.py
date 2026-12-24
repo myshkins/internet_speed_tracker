@@ -71,7 +71,25 @@ def _bytes_per_second_to_mbps(value: Optional[float]) -> Optional[float]:
     return float(value) * 8.0 / 1_000_000.0
 
 
-def parse_librespeed(payload: dict) -> Measurement:
+def _select_librespeed_report(payload):
+    # librespeed-cli --json prints a JSON array with one report per tested
+    # server (a single auto-selected server is still a one-element array).
+    # A bare object is accepted too, for older output or fake clients.
+    if isinstance(payload, dict):
+        return payload
+    if isinstance(payload, list):
+        reports = [item for item in payload if isinstance(item, dict)]
+        if not reports:
+            raise SpeedtestError("librespeed returned no usable results")
+        return max(reports, key=lambda item: _number(item.get("download")) or 0.0)
+    raise SpeedtestError(
+        "unexpected librespeed output: expected a JSON object or array, "
+        f"got {type(payload).__name__}"
+    )
+
+
+def parse_librespeed(payload) -> Measurement:
+    payload = _select_librespeed_report(payload)
     server = payload.get("server") or {}
     server_label = server.get("name") or server.get("url") or None
     # LibreSpeed's --json output already reports speeds in Mbps.

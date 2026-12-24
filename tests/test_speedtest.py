@@ -30,6 +30,36 @@ class ParseTest(unittest.TestCase):
         )
         self.assertEqual(result.server, "https://x.test")
 
+    def test_parse_librespeed_accepts_single_element_list(self):
+        payload = [
+            {
+                "download": 234.56,
+                "upload": 45.67,
+                "ping": 12.34,
+                "jitter": 1.56,
+                "server": {"name": "Array Server", "url": "https://a.test/"},
+            }
+        ]
+        result = speedtest.parse_librespeed(payload)
+        self.assertEqual(result.download_mbps, 234.56)
+        self.assertEqual(result.upload_mbps, 45.67)
+        self.assertEqual(result.latency_ms, 12.34)
+        self.assertEqual(result.jitter_ms, 1.56)
+        self.assertEqual(result.server, "Array Server")
+
+    def test_parse_librespeed_list_picks_fastest_download(self):
+        payload = [
+            {"download": 10.0, "upload": 5.0, "server": {"name": "Slow"}},
+            {"download": 300.0, "upload": 20.0, "server": {"name": "Fast"}},
+        ]
+        result = speedtest.parse_librespeed(payload)
+        self.assertEqual(result.download_mbps, 300.0)
+        self.assertEqual(result.server, "Fast")
+
+    def test_parse_librespeed_empty_list_raises(self):
+        with self.assertRaises(speedtest.SpeedtestError):
+            speedtest.parse_librespeed([])
+
     def test_parse_ookla(self):
         payload = {
             "download": {"bandwidth": 12_500_000},  # bytes/s -> 100 Mbps
